@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Animated Colored ASCII Portrait</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #09090b;
+      color: #f4f4f5;
+      font-family: system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      gap: 16px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: center;
+      background: #141418;
+      border: 1px solid #27272a;
+      padding: 12px 16px;
+      border-radius: 12px;
+    }
+    label {
+      font-size: 13px;
+      color: #d4d4d8;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    input[type="file"] {
+      font-size: 13px;
+      color: #e4e4e7;
+    }
+    input[type="range"] {
+      width: 90px;
+      accent-color: #f97316;
+    }
+    .stage {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #27272a;
+      background: #050507;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+      max-width: 100%;
+    }
+    canvas {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <label>
+      Photo:
+      <input type="file" id="imageInput" accept="image/*" />
+    </label>
+    <label>
+      Detail:
+      <input type="range" id="colsRange" min="60" max="180" value="120" />
+      <span id="colsVal">120</span>
+    </label>
+    <label>
+      Motion:
+      <input type="range" id="motionRange" min="0" max="3" step="0.1" value="1.2" />
+      <span id="motionVal">1.2</span>
+    </label>
+  </div>
+
+  <div class="stage">
+    <canvas id="asciiCanvas"></canvas>
+  </div>
+
+  <script>
+    const ASCII_CHARS = "@%#*+=-:. ";
+    const canvas = document.getElementById("asciiCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const offscreen = document.createElement("canvas");
+    const offCtx = offscreen.getContext("2d", { willReadFrequently: true });
+
+    const imageInput = document.getElementById("imageInput");
+    const colsRange = document.getElementById("colsRange");
+    const motionRange = document.getElementById("motionRange");
+    const colsVal = document.getElementById("colsVal");
+    const motionVal = document.getElementById("motionVal");
+
+    let cols = Number(colsRange.value);
+    let motionStrength = Number(motionRange.value);
+    let img = new Image();
+    img.crossOrigin = "anonymous";
+    let grid = [];
+    let rows = 0;
+
+    // Agar repo mein koi photo rakho (jaise portrait.jpg), toh yahan "./portrait.jpg" set kar sakte ho
+    const DEFAULT_PHOTO_URL = "";
+
+    const defaultSvg = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="600" height="750" viewBox="0 0 600 750">
+        <defs>
+          <radialGradient id="bg" cx="50%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#3f2d25"/>
+            <stop offset="100%" stop-color="#0b0908"/>
+          </radialGradient>
+          <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#f2c4a2"/>
+            <stop offset="100%" stop-color="#c4835e"/>
+          </linearGradient>
+        </defs>
+        <rect width="600" height="750" fill="url(#bg)"/>
+        <path d="M120 750 C130 560, 210 510, 300 510 C390 510, 470 560, 480 750 Z" fill="#27272a"/>
+        <ellipse cx="300" cy="320" rx="125" ry="160" fill="url(#skin)"/>
+        <path d="M165 290 C160 120, 440 120, 435 290 C455 430, 430 530, 405 560 C395 420, 385 240, 300 220 C215 240, 205 420, 195 560 C170 530, 145 430, 165 290 Z" fill="#1c1411"/>
+        <ellipse cx="252" cy="315" rx="18" ry="10" fill="#181210"/>
+        <ellipse cx="348" cy="315" rx="18" ry="10" fill="#181210"/>
+        <circle cx="252" cy="315" r="5" fill="#fff"/>
+        <circle cx="348" cy="315" r="5" fill="#fff"/>
+        <path d="M262 395 Q300 425 338 395" stroke="#9f3a3a" stroke-width="8" fill="none" stroke-linecap="round"/>
+      </svg>
+    `;
+
+    function buildGrid() {
+      if (!img.complete || !img.naturalWidth) return;
+
+      const aspect = img.naturalHeight / img.naturalWidth;
+      const charAspect = 0.56;
+      rows = Math.max(20, Math.round(cols * aspect * charAspect));
+
+      offscreen.width = cols;
+      offscreen.height = rows;
+      offCtx.clearRect(0, 0, cols, rows);
+      offCtx.drawImage(img, 0, 0, cols, rows);
+
+      const pixels = offCtx.getImageData(0, 0, cols, rows).data;
+      grid = [];
+
+      for (let y = 0; y < rows; y++) {
+        const row = [];
+        for (let x = 0; x < cols; x++) {
+          const idx = (y * cols + x) * 4;
+          const r = pixels[idx];
+          const g = pixels[idx + 1];
+          const b = pixels[idx + 2];
+          const a = pixels[idx + 3] / 255;
+
+          const lum = ((0.299 * r + 0.587 * g + 0.114 * b) / 255) * a;
+          const charIndex = Math.min(
+            ASCII_CHARS.length - 1,
+            Math.floor((1 - lum) * ASCII_CHARS.length)
+          );
+
+          row.push({
+            x,
+            y,
+            r,
+            g,
+            b,
+            lum,
+            char: ASCII_CHARS[charIndex]
+          });
+        }
+        grid.push(row);
+      }
+
+      const cellSize = Math.max(6, Math.min(11, Math.floor(960 / cols)));
+      canvas.width = cols * cellSize;
+      canvas.height = rows * cellSize;
+      canvas.dataset.cellSize = cellSize;
+    }
+
+    let animationStarted = false;
+    function render(time) {
+      const t = time * 0.002;
+      const cellSize = Number(canvas.dataset.cellSize || 8);
+
+      ctx.fillStyle = "#060608";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.font = `bold ${cellSize}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const cell = grid[y]?.[x];
+          if (!cell || cell.lum < 0.04) continue;
+
+          const waveX = Math.sin(t * 1.4 + y * 0.14 + x * 0.06) * motionStrength * 1.6;
+          const waveY = Math.cos(t * 1.1 + x * 0.12 + y * 0.05) * motionStrength * 1.2;
+          const shimmer = 0.88 + 0.12 * Math.sin(t * 2.2 + (x + y) * 0.18);
+
+          const drawX = x * cellSize + cellSize * 0.5 + waveX;
+          const drawY = y * cellSize + cellSize * 0.5 + waveY;
+
+          const r = Math.min(255, Math.round(cell.r * shimmer + 12));
+          const g = Math.min(255, Math.round(cell.g * shimmer + 8));
+          const b = Math.min(255, Math.round(cell.b * shimmer + 8));
+
+          ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+          ctx.fillText(cell.char, drawX, drawY);
+        }
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    imageInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        img = new Image();
+        img.onload = buildGrid;
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    colsRange.addEventListener("input", () => {
+      cols = Number(colsRange.value);
+      colsVal.textContent = cols;
+      buildGrid();
+    });
+
+    motionRange.addEventListener("input", () => {
+      motionStrength = Number(motionRange.value);
+      motionVal.textContent = motionStrength.toFixed(1);
+    });
+
+    img.onload = () => {
+      buildGrid();
+      if (!animationStarted) {
+        animationStarted = true;
+        requestAnimationFrame(render);
+      }
+    };
+
+    img.onerror = () => {
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(defaultSvg);
+    };
+
+    img.src = DEFAULT_PHOTO_URL
+      ? DEFAULT_PHOTO_URL
+      : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(defaultSvg);
+  </script>
+</body>
+  </html>
+      
