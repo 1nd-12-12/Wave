@@ -3,86 +3,98 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Animated Colored ASCII Portrait</title>
+  <title>ASCII Portrait — Wave</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: #09090b;
-      color: #f4f4f5;
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070506;
+      color: #fff7ed;
       font-family: system-ui, -apple-system, sans-serif;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 20px;
-      gap: 16px;
+    }
+    #asciiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      background: radial-gradient(circle at 50% 35%, #1d0f14 0%, #090608 65%, #040304 100%);
     }
     .controls {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
       align-items: center;
       justify-content: center;
-      background: #141418;
-      border: 1px solid #27272a;
-      padding: 12px 16px;
-      border-radius: 12px;
+      background: rgba(18, 11, 15, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(251, 146, 60, 0.28);
+      padding: 10px 16px;
+      border-radius: 999px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.65);
     }
     label {
-      font-size: 13px;
-      color: #d4d4d8;
+      font-size: 12px;
+      color: #fed7aa;
       display: flex;
       align-items: center;
       gap: 6px;
+      white-space: nowrap;
     }
-    input[type="file"] {
-      font-size: 13px;
-      color: #e4e4e7;
+    .upload-btn {
+      background: linear-gradient(135deg, #f59e0b, #e11d48);
+      color: #fff;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      border: none;
     }
+    input[type="file"] { display: none; }
     input[type="range"] {
-      width: 90px;
-      accent-color: #f97316;
+      width: 75px;
+      accent-color: #fb923c;
+      cursor: pointer;
     }
-    .stage {
-      position: relative;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1px solid #27272a;
-      background: #050507;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
-      max-width: 100%;
-    }
-    canvas {
-      display: block;
-      max-width: 100%;
-      height: auto;
+    .val {
+      min-width: 28px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: #fdba74;
     }
   </style>
 </head>
 <body>
+  <canvas id="asciiCanvas"></canvas>
+
   <div class="controls">
-    <label>
-      Photo:
+    <label class="upload-btn" for="imageInput">
+      Photo Upload
       <input type="file" id="imageInput" accept="image/*" />
     </label>
     <label>
-      Detail:
-      <input type="range" id="colsRange" min="60" max="180" value="120" />
-      <span id="colsVal">120</span>
+      Detail
+      <input type="range" id="colsRange" min="70" max="200" value="135" />
+      <span class="val" id="colsVal">135</span>
     </label>
     <label>
-      Motion:
-      <input type="range" id="motionRange" min="0" max="3" step="0.1" value="1.2" />
-      <span id="motionVal">1.2</span>
+      Motion
+      <input type="range" id="motionRange" min="0" max="3" step="0.1" value="1.3" />
+      <span class="val" id="motionVal">1.3</span>
     </label>
-  </div>
-
-  <div class="stage">
-    <canvas id="asciiCanvas"></canvas>
   </div>
 
   <script>
-    const ASCII_CHARS = "@%#*+=-:. ";
+    const ASCII_CHARS = "@$#%*+=~:-. ";
+    const DEFAULT_PHOTO = "./wave.jpg";
+
     const canvas = document.getElementById("asciiCanvas");
     const ctx = canvas.getContext("2d");
 
@@ -101,31 +113,33 @@
     img.crossOrigin = "anonymous";
     let grid = [];
     let rows = 0;
-
-    // Agar repo mein koi photo rakho (jaise portrait.jpg), toh yahan "./portrait.jpg" set kar sakte ho
-    const DEFAULT_PHOTO_URL = "";
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let fallbackUsed = false;
 
     const defaultSvg = `
       <svg xmlns="http://www.w3.org/2000/svg" width="600" height="750" viewBox="0 0 600 750">
         <defs>
           <radialGradient id="bg" cx="50%" cy="35%" r="65%">
-            <stop offset="0%" stop-color="#3f2d25"/>
-            <stop offset="100%" stop-color="#0b0908"/>
+            <stop offset="0%" stop-color="#4c1d24"/>
+            <stop offset="100%" stop-color="#090507"/>
           </radialGradient>
           <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#f2c4a2"/>
-            <stop offset="100%" stop-color="#c4835e"/>
+            <stop offset="0%" stop-color="#fde68a"/>
+            <stop offset="55%" stop-color="#fb923c"/>
+            <stop offset="100%" stop-color="#be123c"/>
           </linearGradient>
         </defs>
         <rect width="600" height="750" fill="url(#bg)"/>
-        <path d="M120 750 C130 560, 210 510, 300 510 C390 510, 470 560, 480 750 Z" fill="#27272a"/>
+        <path d="M110 750 C125 555, 210 505, 300 505 C390 505, 475 555, 490 750 Z" fill="#2a121a"/>
         <ellipse cx="300" cy="320" rx="125" ry="160" fill="url(#skin)"/>
-        <path d="M165 290 C160 120, 440 120, 435 290 C455 430, 430 530, 405 560 C395 420, 385 240, 300 220 C215 240, 205 420, 195 560 C170 530, 145 430, 165 290 Z" fill="#1c1411"/>
-        <ellipse cx="252" cy="315" rx="18" ry="10" fill="#181210"/>
-        <ellipse cx="348" cy="315" rx="18" ry="10" fill="#181210"/>
-        <circle cx="252" cy="315" r="5" fill="#fff"/>
-        <circle cx="348" cy="315" r="5" fill="#fff"/>
-        <path d="M262 395 Q300 425 338 395" stroke="#9f3a3a" stroke-width="8" fill="none" stroke-linecap="round"/>
+        <path d="M165 290 C160 120, 440 120, 435 290 C455 430, 430 530, 405 560 C395 420, 385 240, 300 220 C215 240, 205 420, 195 560 C170 530, 145 430, 165 290 Z" fill="#1c0d12"/>
+        <ellipse cx="252" cy="315" rx="18" ry="10" fill="#14080c"/>
+        <ellipse cx="348" cy="315" rx="18" ry="10" fill="#14080c"/>
+        <circle cx="252" cy="315" r="5" fill="#fef08a"/>
+        <circle cx="348" cy="315" r="5" fill="#fef08a"/>
+        <path d="M262 395 Q300 425 338 395" stroke="#fb7185" stroke-width="8" fill="none" stroke-linecap="round"/>
       </svg>
     `;
 
@@ -133,8 +147,8 @@
       if (!img.complete || !img.naturalWidth) return;
 
       const aspect = img.naturalHeight / img.naturalWidth;
-      const charAspect = 0.56;
-      rows = Math.max(20, Math.round(cols * aspect * charAspect));
+      const charAspect = 0.58;
+      rows = Math.max(24, Math.round(cols * aspect * charAspect));
 
       offscreen.width = cols;
       offscreen.height = rows;
@@ -159,55 +173,73 @@
             Math.floor((1 - lum) * ASCII_CHARS.length)
           );
 
+          const warmR = Math.min(255, Math.round(r * 0.78 + lum * 95 + 22));
+          const warmG = Math.min(255, Math.round(g * 0.68 + lum * 55 + 8));
+          const warmB = Math.min(255, Math.round(b * 0.62 + lum * 25 + 14));
+
           row.push({
             x,
             y,
-            r,
-            g,
-            b,
+            r: warmR,
+            g: warmG,
+            b: warmB,
             lum,
             char: ASCII_CHARS[charIndex]
           });
         }
         grid.push(row);
       }
+    }
 
-      const cellSize = Math.max(6, Math.min(11, Math.floor(960 / cols)));
-      canvas.width = cols * cellSize;
-      canvas.height = rows * cellSize;
-      canvas.dataset.cellSize = cellSize;
+    function resizeCanvas() {
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      buildGrid();
     }
 
     let animationStarted = false;
     function render(time) {
       const t = time * 0.002;
-      const cellSize = Number(canvas.dataset.cellSize || 8);
 
-      ctx.fillStyle = "#060608";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "rgba(7, 5, 6, 0.42)";
+      ctx.fillRect(0, 0, viewW, viewH);
 
-      ctx.font = `bold ${cellSize}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
+      if (rows > 0 && cols > 0) {
+        const usableW = viewW * 0.92;
+        const usableH = viewH * 0.86;
+        const cellSize = Math.max(4, Math.min(usableW / cols, usableH / (rows * 1.15)));
+        const blockW = cols * cellSize;
+        const blockH = rows * cellSize * 1.15;
+        const offsetX = (viewW - blockW) * 0.5;
+        const offsetY = (viewH - blockH) * 0.46;
 
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const cell = grid[y]?.[x];
-          if (!cell || cell.lum < 0.04) continue;
+        ctx.font = `700 ${Math.max(5, Math.floor(cellSize * 1.05))}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
 
-          const waveX = Math.sin(t * 1.4 + y * 0.14 + x * 0.06) * motionStrength * 1.6;
-          const waveY = Math.cos(t * 1.1 + x * 0.12 + y * 0.05) * motionStrength * 1.2;
-          const shimmer = 0.88 + 0.12 * Math.sin(t * 2.2 + (x + y) * 0.18);
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            const cell = grid[y]?.[x];
+            if (!cell || cell.lum < 0.04) continue;
 
-          const drawX = x * cellSize + cellSize * 0.5 + waveX;
-          const drawY = y * cellSize + cellSize * 0.5 + waveY;
+            const waveX = Math.sin(t * 1.35 + y * 0.14 + x * 0.06) * motionStrength * 1.8;
+            const waveY = Math.cos(t * 1.1 + x * 0.12 + y * 0.05) * motionStrength * 1.4;
+            const pulse = 0.85 + 0.18 * Math.sin(t * 2.1 + (x + y) * 0.16);
 
-          const r = Math.min(255, Math.round(cell.r * shimmer + 12));
-          const g = Math.min(255, Math.round(cell.g * shimmer + 8));
-          const b = Math.min(255, Math.round(cell.b * shimmer + 8));
+            const drawX = offsetX + x * cellSize + cellSize * 0.5 + waveX;
+            const drawY = offsetY + y * cellSize * 1.15 + cellSize * 0.55 + waveY;
 
-          ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-          ctx.fillText(cell.char, drawX, drawY);
+            const r = Math.min(255, Math.round(cell.r * pulse));
+            const g = Math.min(255, Math.round(cell.g * pulse));
+            const b = Math.min(255, Math.round(cell.b * pulse));
+
+            ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+            ctx.fillText(cell.char, drawX, drawY);
+          }
         }
       }
 
@@ -237,8 +269,10 @@
       motionVal.textContent = motionStrength.toFixed(1);
     });
 
+    window.addEventListener("resize", resizeCanvas);
+
     img.onload = () => {
-      buildGrid();
+      resizeCanvas();
       if (!animationStarted) {
         animationStarted = true;
         requestAnimationFrame(render);
@@ -246,13 +280,14 @@
     };
 
     img.onerror = () => {
-      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(defaultSvg);
+      if (!fallbackUsed) {
+        fallbackUsed = true;
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(defaultSvg);
+      }
     };
 
-    img.src = DEFAULT_PHOTO_URL
-      ? DEFAULT_PHOTO_URL
-      : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(defaultSvg);
+    img.src = `${DEFAULT_PHOTO}?v=${Date.now()}`;
   </script>
 </body>
   </html>
-      
+  
